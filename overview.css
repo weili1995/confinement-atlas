@@ -1,0 +1,98 @@
+.ov-frame {
+  --ov-paper: #f8f6ed;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  margin: 0;
+  border: 1px solid var(--line, #c9c6b9);
+  background-color: var(--ov-paper);
+  background-image: radial-gradient(ellipse at 50% 44%, #fffdf427, transparent 67%),
+    radial-gradient(#7c79671a .64px, transparent .74px);
+  background-size: 100% 100%, 11px 11px;
+  color: var(--ink, #282c26);
+}
+.ov-frame, .ov-frame * { box-sizing: border-box; }
+.ov-canvas { width: 100%; min-width: 0; }
+.ov-hint { position: absolute; z-index: 1; top: 20px; left: 17px; color: #5b5b50;
+  font: 500 13px/1.2 var(--sans, system-ui, sans-serif); }
+.ov-graph { display: block; width: 100%; max-width: none; overflow: visible; }
+.ov-route, .ov-hub { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.ov-route .ov-wash, .ov-route .ov-points, .ov-touch-area { transition: transform .22s ease-out, opacity .2s ease-out; }
+.ov-route:hover .ov-wash, .ov-route:focus-visible .ov-wash { transform: scale(1.14); }
+.ov-route:hover .ov-points, .ov-route:focus-visible .ov-points { transform: scale(1.06); }
+.ov-route:focus-visible .ov-touch-area, .ov-hub:focus-visible .ov-touch-area {
+  stroke: #514f45; stroke-width: 1.3; stroke-dasharray: 3 3;
+}
+.ov-title, .ov-count, .ov-hub-symbol { pointer-events: none; user-select: none; }
+.ov-label-card { fill: #fdfbf4; stroke: #c9c5b6; stroke-width: .85; }
+.ov-route:hover .ov-label-card, .ov-route:focus-visible .ov-label-card { stroke: #858777; fill: #fffdf7; }
+.ov-title {
+  fill: var(--ink, #262e27);
+  font-family: var(--serif, Georgia, serif);
+  font-size: 17px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--ov-paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.ov-route:hover .ov-title, .ov-route:focus-visible .ov-title,
+.ov-hub:hover .ov-title, .ov-hub:focus-visible .ov-title { text-decoration: underline; text-underline-offset: 3px; }
+.ov-label-card ~ text { stroke: none; }
+.ov-count {
+  fill: #595e52;
+  font-family: var(--sans, system-ui, sans-serif);
+  font-weight: 400;
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--ov-paper);
+  stroke-width: 4px;
+}
+.ov-hub-symbol { font: 500 15px var(--serif, Georgia, serif); font-style: italic; fill: #faf9ef; }
+.ov-goal-title { font-style: italic; font-weight: 600; }
+.ov-expand {
+  position: absolute; z-index: 2; top: 13px; right: 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 34px; padding: 5px 11px;
+  border: 1px solid #c9c7b9; border-radius: 4px;
+  background: #fbf9f0; color: var(--ink, #283127);
+  font: 500 13px/1.2 var(--sans, system-ui, sans-serif);
+  cursor: pointer;
+}
+.ov-expand:hover { background: #eceadf; }
+.ov-expand:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.ov-key {
+  position: relative;
+  display: flex; justify-content: flex-start; align-items: center; flex-wrap: wrap;
+  gap: 15px; padding: 0 17px 12px;
+  color: #585e52; font: 400 12px/1.25 var(--sans, system-ui, sans-serif);
+}
+.ov-key-item { display: inline-flex; align-items: center; gap: 4px; }
+.ov-key-item svg, .ov-expand svg { display: block; flex: none; }
+.ov-frame.ov-expanded, .ov-frame:fullscreen {
+  position: fixed; inset: 0; z-index: 10000;
+  width: 100%; height: 100%; max-width: none; margin: 0;
+  overflow: auto; overscroll-behavior: contain; border: 0;
+  display: flex; flex-direction: column; justify-content: safe center;
+}
+.ov-expanded .ov-expand { position: sticky; align-self: flex-end; top: 12px; right: 12px; margin-right: 12px; }
+.ov-expanded .ov-canvas { width: min(100%, 1600px); align-self: center; }
+.ov-expanded .ov-key { justify-content: center; padding: 8px 15px 18px; }
+@media (max-width: 650px) {
+  .ov-title { font-size: 15.25px; }
+  .ov-count { font-size: 12px; }
+  .ov-expand { top: 9px; right: 9px; }
+  .ov-hint { top: 16px; left: 12px; }
+  .ov-key { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-route .ov-wash, .ov-route .ov-points, .ov-touch-area { transition: none; }
+  .ov-route:hover .ov-wash, .ov-route:focus-visible .ov-wash,
+  .ov-route:hover .ov-points, .ov-route:focus-visible .ov-points { transform: none; }
+}
+
+.ov-milestone { cursor: pointer; outline: none; }
+.ov-milestone:hover .ov-hit, .ov-milestone:focus-visible .ov-hit {
+  stroke: #48493d; stroke-width: 1.2; stroke-dasharray: 2 2; fill: #fff6;
+}
+.ov-highlight{stroke-opacity:1;stroke-width:2.6}
