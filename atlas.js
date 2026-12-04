@@ -71,7 +71,7 @@
     return '<span class="status ' + row.status + '"><span aria-hidden="true" class="mark">' + symbols[row.status] + '</span>' + labels[row.status] + '</span>';
   }
   function external(url, label, css = "text-link") {
-    if (verifiedHead && /^notes\/[a-z-]+\.pdf(?:[?#]|$)/.test(url)) {
+    if (verifiedHead && /^notes\/(su2|planar)-confinement\.pdf(?:[?#]|$)/.test(url)) {
       const [resource, destination] = url.split("#");
       const [file, search] = resource.split("?");
       const params = new URLSearchParams(search);
