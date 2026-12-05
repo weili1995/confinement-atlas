@@ -11,17 +11,12 @@
   --motion-soft: #e7edf5;
 }
 .motion-layer, .motion-track { pointer-events: none; }
+/* The cited route reports along a heavier line in the signal color. */
 .motion-track {
-  stroke: var(--motion-ink); stroke-width: 2.1; stroke-linecap: round; opacity: .43;
+  stroke: var(--motion-ink); stroke-width: 2.8; stroke-linecap: round; opacity: .46;
 }
-.motion-trail {
-  stroke: var(--motion-ink); stroke-width: 3.4; stroke-linecap: round;
-}
-.motion-arrival { stroke: var(--motion-ink); stroke-width: 1.55; }
-.motion-arrow-shape {
-  fill: var(--motion-ink); stroke: #fffef6; stroke-width: 1.5; stroke-linejoin: round;
-  filter: drop-shadow(0 1px 1px #292d353d);
-}
+.motion-dot-lead { fill: var(--motion-ink); }
+.motion-pulse { fill: none; stroke: var(--motion-ink); stroke-width: 1.3; }
 .ov-route.motion-route-current .ov-label-card { stroke: var(--motion-ink); stroke-width: 1.4; }
 .section-node.motion-point-current .section-node-label { outline: 1.5px solid var(--motion-ink); outline-offset: 2px; }
 .motion-point-current .ov-hit { fill: var(--motion-soft); fill-opacity: .46; }

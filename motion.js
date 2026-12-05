@@ -1,7 +1,11 @@
-/* Direct the map pointer to a cited local edit, a published change, or an explicitly labeled tour. */
+/* Stream every route into the continuum target, led by a cited local edit, a published change, or an explicitly labeled tour. */
 window.AtlasMotion = (() => {
   "use strict";
   const ns = "http://www.w3.org/2000/svg";
+  // Reports travel at one calm speed, so a longer wire takes longer to cross.
+  const speed = 26;
+  // A handoff that touches several milestones names each in turn.
+  const cycle = 6000;
   let savedMode;
   try { savedMode = sessionStorage.getItem("atlas-arrow-motion"); } catch { /* File downloads can disable storage. */ }
 
@@ -96,6 +100,56 @@ window.AtlasMotion = (() => {
     return { kind: "preview", label: "Map preview", detail: "Tour of the mapped research routes.", id: "tour", targets };
   }
 
+  // Sample a wire once at even arc length; each frame then interpolates
+  // instead of querying the geometry again. Distance 0 is the target.
+  function sample(layer, d) {
+    const probe = svg("path", { d, fill: "none", stroke: "none" });
+    layer.append(probe);
+    const length = probe.getTotalLength();
+    const count = Math.max(2, Math.ceil(length / 2) + 1);
+    const points = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      const p = probe.getPointAtLength(length * i / (count - 1));
+      points[2 * i] = p.x;
+      points[2 * i + 1] = p.y;
+    }
+    probe.remove();
+    return { length, points, count };
+  }
+  function pointAt(path, distance) {
+    const f = Math.max(0, Math.min(1, distance / path.length)) * (path.count - 1);
+    const i = Math.min(path.count - 2, Math.floor(f));
+    const u = f - i;
+    const p = path.points;
+    return [p[2 * i] + (p[2 * i + 2] - p[2 * i]) * u, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * u];
+  }
+  // Screen-space tests for the HTML cards that sit above a section's spokes.
+  function covers(el, round) {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return round ? (x, y) => Math.hypot(x - cx, y - cy) <= r.width / 2 :
+      (x, y) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }
+  // Keep the stretch of a spoke between its card and the target, so short
+  // spokes still show a steady stream. Distances stay measured from the target.
+  function visible(path, matrix, targetTests, cardTests) {
+    const hidden = (i, tests) => {
+      const x = path.points[2 * i], y = path.points[2 * i + 1];
+      const sx = matrix.a * x + matrix.c * y + matrix.e;
+      const sy = matrix.b * x + matrix.d * y + matrix.f;
+      return tests.some(test => test(sx, sy));
+    };
+    let first = 0, last = path.count - 1;
+    while (first < last && hidden(first, targetTests)) first++;
+    while (last > first && hidden(last, cardTests)) last--;
+    // A report slips a few pixels under the target before it disappears.
+    first = Math.max(0, first - 3);
+    last = Math.min(path.count - 1, last + 2);
+    if (last - first < 4) return null;
+    return { length: (last - first) * path.length / (path.count - 1),
+      points: path.points.slice(2 * first, 2 * last + 2), count: last - first + 1 };
+  }
+
   function mount(container, options) {
     const section = Boolean(options.routeId);
     const selector = section ? ".section-chart" : ".ov-frame";
@@ -109,7 +163,13 @@ window.AtlasMotion = (() => {
     const summary = element("div", "motion-summary");
     const kind = element("span", "motion-kind");
     const icon = svg("svg", { viewBox: "0 0 22 16", width: 22, height: 16, "aria-hidden": "true" });
-    icon.append(svg("path", { d: "M1 8h12V3l8 5-8 5V9H1z", fill: "currentColor" }));
+    // Reports converging on the target ring.
+    icon.append(
+      svg("circle", { cx: 2.6, cy: 8, r: 1.3, fill: "currentColor", opacity: .5 }),
+      svg("circle", { cx: 7.4, cy: 8, r: 1.6, fill: "currentColor", opacity: .75 }),
+      svg("circle", { cx: 12.2, cy: 8, r: 1.9, fill: "currentColor" }),
+      svg("circle", { cx: 18, cy: 8, r: 3.1, fill: "none", stroke: "currentColor", "stroke-width": 1.5 }),
+    );
     const category = element("span", "motion-category");
     kind.append(icon, category);
     const destination = element("a", "motion-destination");
@@ -125,137 +185,179 @@ window.AtlasMotion = (() => {
     let signal;
     let signature = "";
     let slot = 0;
-    let phase = .29;
+    let dwell = 0;
+    let clock = 0;
     let frameId = 0;
     let lastTime = null;
-    let routeClass, pointClass, layer, track, trail, arrow, ring;
-    let length = 0, start = 0, finish = 0;
+    let routeClass, pointClass, layer, track, hub, origin, targetTests;
+    let streams = [];
+    let pulses = [];
     let inView = true;
     let paused = savedMode ? savedMode === "paused" : media.matches;
     let destroyed = false;
-    const cycle = 4900;
 
     function syncButton() {
-      toggle.textContent = paused ? "Play arrow" : "Pause arrow";
-      toggle.title = paused ? "Animate the route pointer" : "Stop the route pointer at its current position";
+      toggle.textContent = paused ? "Play flow" : "Pause flow";
+      toggle.title = paused ? "Stream the route reports into the continuum target" : "Hold the reports where they are";
     }
     function clearDrawing() {
       routeClass?.classList.remove("motion-route-current");
       pointClass?.classList.remove("motion-point-current");
       layer?.remove();
       track?.remove();
-      routeClass = pointClass = layer = track = null;
-      arrow = trail = ring = null;
+      routeClass = pointClass = layer = track = hub = origin = targetTests = null;
+      streams = [];
+      pulses = [];
     }
+    function addStream(d, color, lead, key) {
+      let path = sample(layer, d);
+      origin ??= [path.points[0], path.points[1]];
+      if (section) {
+        const label = canvas.querySelector(`.section-node[data-key="${CSS.escape(key)}"] .section-node-label`);
+        path = visible(path, layer.getScreenCTM(), targetTests, label ? [covers(label)] : []);
+      }
+      if (!path || path.length < 8) return;
+      const clamp = (value, low, high) => Math.min(high, Math.max(low, Math.round(value)));
+      const count = section ? (lead ? clamp(path.length / 30, 2, 4) : clamp(path.length / 42, 1, 3)) :
+        (lead ? clamp(path.length / 70, 3, 6) : clamp(path.length / 96, 2, 4));
+      const dots = Array.from({ length: count }, () => {
+        const dot = svg("circle", { class: lead ? "motion-dot motion-dot-lead" : "motion-dot", r: lead ? 2.6 : 1.9 });
+        if (color) dot.setAttribute("fill", color);
+        layer.append(dot);
+        return dot;
+      });
+      streams.push({ path, dots, lead, laps: dots.map(() => null) });
+    }
+
     function draw() {
       clearDrawing();
       const graph = canvas.querySelector(section ? ".section-spokes" : ".ov-graph");
-      const target = signal?.targets[slot];
-      if (!graph || !target) { bar.hidden = true; delete frame.dataset.motionSignal; return; }
-      // A resize rebuilds the wires. Read fresh geometry from the laid-out chart.
-      const wired = Array.from(graph.querySelectorAll(section ? ".section-spoke" : "[data-motion-route]"));
-      const wire = section ? wired.find(path => path.dataset.motionKey === target.node.key) :
-        wired.find(path => path.dataset.motionRoute === target.route.id) ||
-          graph.querySelector("g[aria-hidden='true']")?.children[target.index];
-      const group = section ? null : graph.querySelectorAll(".ov-route")[target.index];
-      if (!wire?.getTotalLength || (!section && !group)) { bar.hidden = true; return; }
-      bar.hidden = false;
-      category.textContent = signal.label;
-      kind.title = signal.detail;
-      destination.textContent = target.route.title + " · " + target.node.title;
-      destination.href = "#" + [model.theory, "map", target.route.id, target.node.key].map(encodeURIComponent).join("/");
-      destination.title = target.node.caption || target.node.title;
-      ref.textContent = signal.kind === "handoff" && signal.sha ? signal.sha.slice(0, 7) :
-        signal.kind === "work" ? signal.detail.split("/").pop() : "";
-      if (signal.sha && ref.textContent) {
-        ref.href = "https://github.com/weili1995/3dconfinement/commit/" + encodeURIComponent(signal.sha);
-        ref.setAttribute("aria-label", "Read handoff " + ref.textContent + " on GitHub");
-      } else { ref.removeAttribute("href"); ref.removeAttribute("aria-label"); }
-      ref.title = signal.detail;
-      frame.dataset.motionSignal = signal.kind;
-      routeClass = group;
-      routeClass?.classList.add("motion-route-current");
-      if (section) {
-        pointClass = Array.from(canvas.querySelectorAll(".section-node")).find(node => node.dataset.key === target.node.key);
-      } else {
-        const points = Array.from(group.parentElement.querySelectorAll(".ov-milestone"));
-        const indexInRoute = target.route.nodes.filter(node => node.key !== "goal").findIndex(node => node.key === target.node.key);
-        pointClass = points.find(point => point.dataset.motionKey === target.node.key) || points[indexInRoute];
-      }
-      pointClass?.classList.add("motion-point-current");
-      const center = wire.getPointAtLength(wire.getTotalLength());
-      const hit = section ? null : pointClass?.querySelector(".ov-hit");
-      const endX = center.x + (hit ? Number(hit.getAttribute("cx")) : 0);
-      const endY = center.y + (hit ? Number(hit.getAttribute("cy")) : 0);
-      const d = wire.getAttribute("d") + (hit ? " L " + endX + " " + endY : "");
-      track = svg("path", { class: "motion-track", d, fill: "none", "aria-hidden": "true" });
-      // Keep the stationary colored line behind the cards and the hub.
-      wire.after(track);
+      const wired = graph ? Array.from(graph.querySelectorAll(section ? ".section-spoke" : "[data-motion-route]")) : [];
+      if (!wired.length) { bar.hidden = true; delete frame.dataset.motionSignal; return; }
+      // Above the wires and below the cards and the hub: reports leave their
+      // milestones and disappear into the target, as in a live hub.
       layer = svg("g", { class: "motion-layer", "aria-hidden": "true" });
-      trail = svg("path", { class: "motion-trail", d, fill: "none" });
-      ring = svg("circle", { class: "motion-arrival", cx: endX, cy: endY, r: 8, fill: "none" });
-      arrow = svg("g", { class: "motion-arrow" });
-      // The point is the local origin, so it lands exactly on the cited milestone.
-      arrow.append(svg("path", { class: "motion-arrow-shape", d:
-        "M0 0 -12 -7.5 -10.2 -2.8 -24 -2.8 -24 2.8 -10.2 2.8 -12 7.5 Z" }));
-      layer.append(trail, ring, arrow);
-      graph.append(layer);
-      length = track.getTotalLength();
-      start = Math.min(42, length * .29);
-      finish = length;
-      if (section && pointClass) {
-        // Section milestones are HTML cards centered on SVG endpoints. Land at
-        // the visible card edge, and leave the hub after clearing its label.
-        const ctm = track.getScreenCTM();
-        const edge = (card, fromHub) => {
-          const rect = card.getBoundingClientRect();
-          let lo = 0, hi = length;
-          for (let i = 0; i < 11; i++) {
-            const mid = (lo + hi) / 2;
-            const p = track.getPointAtLength(mid).matrixTransform(ctm);
-            const inside = p.x >= rect.left && p.x <= rect.right && p.y >= rect.top && p.y <= rect.bottom;
-            if (inside === fromHub) lo = mid; else hi = mid;
-          }
-          return (lo + hi) / 2;
-        };
-        const hub = canvas.querySelector(".section-goal, .section-route-center");
-        finish = Math.max(0, edge(pointClass, false) - 3);
-        start = Math.min(finish * .85, hub ? edge(hub, true) + 2 : start);
-        const end = track.getPointAtLength(finish);
-        ring.setAttribute("cx", end.x);
-        ring.setAttribute("cy", end.y);
+      if (section) graph.append(layer); else wired[0].parentNode.after(layer);
+      if (section) {
+        const orb = canvas.querySelector(".section-goal-orb");
+        const center = orb ? null : canvas.querySelector(".section-route-center");
+        const goalLabel = canvas.querySelector(".section-goal .section-node-label");
+        targetTests = [orb && covers(orb, true), center && covers(center), goalLabel && covers(goalLabel)].filter(Boolean);
       }
+
+      const target = signal?.targets[slot];
+      let wire = null;
+      let group = null;
+      if (target) {
+        // A resize rebuilds the wires. Read fresh geometry from the laid-out chart.
+        wire = section ? wired.find(path => path.dataset.motionKey === target.node.key) :
+          wired.find(path => path.dataset.motionRoute === target.route.id) || wired[target.index];
+        group = section ? null : graph.querySelectorAll(".ov-route")[target.index];
+        if (!section && !group) wire = null;
+      }
+      if (wire) {
+        bar.hidden = false;
+        category.textContent = signal.label;
+        kind.title = signal.detail;
+        destination.textContent = target.route.title + " · " + target.node.title;
+        destination.href = "#" + [model.theory, "map", target.route.id, target.node.key].map(encodeURIComponent).join("/");
+        destination.title = target.node.caption || target.node.title;
+        ref.textContent = signal.kind === "handoff" && signal.sha ? signal.sha.slice(0, 7) :
+          signal.kind === "work" ? signal.detail.split("/").pop() : "";
+        if (signal.sha && ref.textContent) {
+          ref.href = "https://github.com/weili1995/3dconfinement/commit/" + encodeURIComponent(signal.sha);
+          ref.setAttribute("aria-label", "Read handoff " + ref.textContent + " on GitHub");
+        } else { ref.removeAttribute("href"); ref.removeAttribute("aria-label"); }
+        ref.title = signal.detail;
+        frame.dataset.motionSignal = signal.kind;
+        routeClass = group;
+        routeClass?.classList.add("motion-route-current");
+        if (section) {
+          pointClass = Array.from(canvas.querySelectorAll(".section-node")).find(node => node.dataset.key === target.node.key);
+        } else {
+          const points = Array.from(group.parentElement.querySelectorAll(".ov-milestone"));
+          const indexInRoute = target.route.nodes.filter(node => node.key !== "goal").findIndex(node => node.key === target.node.key);
+          pointClass = points.find(point => point.dataset.motionKey === target.node.key) || points[indexInRoute];
+        }
+        pointClass?.classList.add("motion-point-current");
+      } else {
+        bar.hidden = true;
+        delete frame.dataset.motionSignal;
+      }
+
+      for (const path of wired) {
+        // The cited milestone gets its own stream below. A no-go spoke stays still.
+        if (path === wire || (section && path.dataset.status === "obstructed")) continue;
+        addStream(path.getAttribute("d"), getComputedStyle(path).stroke, false, path.dataset.motionKey);
+      }
+      if (wire) {
+        let d = wire.getAttribute("d");
+        const hit = section ? null : pointClass?.querySelector(".ov-hit");
+        if (hit) {
+          // Start at the cited milestone itself, then follow its route's wire.
+          const center = wire.getPointAtLength(wire.getTotalLength());
+          d += " L " + (center.x + Number(hit.getAttribute("cx"))) + " " + (center.y + Number(hit.getAttribute("cy")));
+        }
+        track = svg("path", { class: "motion-track", d, fill: "none", "aria-hidden": "true" });
+        // Keep the stationary colored line behind the cards and the hub.
+        wire.after(track);
+        addStream(d, null, true, target.node.key);
+      }
+
+      // Every wire begins at the target. Arrivals of the cited stream ripple out from it.
+      const goal = section ? canvas.querySelector(".section-goal-orb") : graph.querySelector(".ov-hub");
+      const radius = !goal ? 0 : section ? goal.getBoundingClientRect().width / 2 : 36;
+      if (origin && radius) hub = { x: origin[0], y: origin[1], radius };
       paint();
     }
 
+    function arrive() {
+      if (!hub || !layer) return;
+      const ring = svg("circle", { class: "motion-pulse", cx: hub.x, cy: hub.y, r: hub.radius });
+      layer.prepend(ring);
+      pulses.push({ ring, born: clock });
+    }
+
     function paint() {
-      if (!arrow || length < 1) return;
-      const travel = Math.min(phase / .80, 1);
-      const eased = travel * travel * (3 - 2 * travel);
-      const at = start + (finish - start) * eased;
-      const p = track.getPointAtLength(at);
-      const prev = track.getPointAtLength(Math.max(0, at - 1));
-      arrow.setAttribute("transform", "translate(" + p.x + " " + p.y + ") rotate(" +
-        (Math.atan2(p.y - prev.y, p.x - prev.x) * 180 / Math.PI) + ")");
-      const tail = Math.min(36, at - start);
-      // One short illuminated segment trails the arrow; the full wire stays readable.
-      trail.setAttribute("stroke-dasharray", "0 " + Math.max(0, at - tail) + " " + tail + " " + (length + 3));
-      const fade = phase > .93 ? Math.max(.15, (1 - phase) / .07) : 1;
-      arrow.style.opacity = String(fade);
-      trail.style.opacity = String(fade * .78);
-      const arriving = phase >= .74;
-      ring.style.opacity = arriving ? String(Math.min(1, (phase - .74) * 9) * fade) : ".30";
-      ring.setAttribute("r", String(arriving ? 8 + Math.min(1, (phase - .74) * 6) * 3 : 8));
+      const travel = speed * clock;
+      for (const stream of streams) {
+        const { path, dots, lead, laps } = stream;
+        dots.forEach((dot, k) => {
+          // Distance from the outer end, evenly staggered along the wire.
+          const run = travel + path.length * k / dots.length;
+          const lap = Math.floor(run / path.length);
+          const along = run - lap * path.length;
+          const [x, y] = pointAt(path, path.length - along);
+          dot.setAttribute("cx", x.toFixed(1));
+          dot.setAttribute("cy", y.toFixed(1));
+          // Fade in as a report leaves its milestone; the target covers its arrival.
+          dot.setAttribute("opacity", Math.min(1, along / Math.min(14, path.length / 4), (path.length - along) / 6).toFixed(2));
+          if (lead && laps[k] !== null && lap > laps[k]) arrive();
+          laps[k] = lap;
+        });
+      }
+      pulses = pulses.filter(pulse => {
+        const age = (clock - pulse.born) / 1.2;
+        if (age >= 1 || !hub) {
+          pulse.ring.remove();
+          return false;
+        }
+        pulse.ring.setAttribute("r", (hub.radius + 13 * age).toFixed(1));
+        pulse.ring.setAttribute("opacity", (.55 * (1 - age) * (1 - age)).toFixed(2));
+        return true;
+      });
     }
 
     function animate(now) {
       frameId = 0;
-      if (paused || !inView || document.hidden || destroyed || !signal?.targets.length) return;
-      if (lastTime !== null) phase += Math.min(now - lastTime, 120) / cycle;
+      if (paused || !inView || document.hidden || destroyed || !streams.length) return;
+      const step = lastTime === null ? 0 : Math.min(now - lastTime, 120);
       lastTime = now;
-      if (phase >= 1) {
-        phase %= 1;
-        if (signal.targets.length > 1 && !summary.matches(":hover, :focus-within")) {
+      clock += step / 1000;
+      if (signal?.targets.length > 1) {
+        dwell += step;
+        if (dwell >= cycle && !summary.matches(":hover, :focus-within")) {
+          dwell = 0;
           slot = (slot + 1) % signal.targets.length;
           draw();
         }
@@ -278,7 +380,7 @@ window.AtlasMotion = (() => {
       signature = nextSignature;
       signal = picked;
       slot = 0;
-      phase = paused ? .48 : .29;
+      dwell = 0;
       draw();
       schedule();
     }
@@ -297,8 +399,11 @@ window.AtlasMotion = (() => {
       schedule();
     });
     const redraw = new MutationObserver(records => {
-      if (!section || records.some(record => Array.from(record.addedNodes)
-        .some(node => node.matches?.(".section-spokes, .section-spoke")))) draw();
+      if (section && !records.some(record => Array.from(record.addedNodes)
+        .some(node => node.matches?.(".section-spokes, .section-spoke")))) return;
+      draw();
+      // A rebuilt chart restarts a loop that stopped for lack of wires.
+      if (!frameId) schedule();
     });
     redraw.observe(canvas, { childList: true, subtree: section });
     const visibility = new IntersectionObserver(entries => { inView = entries[0].isIntersecting; schedule(); });
