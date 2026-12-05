@@ -25,6 +25,7 @@
       scope: String.raw`Take the periodic cubic volume to infinity at each cutoff. Then remove the cutoff with $\lambda=2g_3^2$ fixed.`,
       formula: String.raw`\liminf_{b\to\infty}\frac{b^2\sigma_{\rm lat}(b)}{64}>0`,
       pathways: "Seven pathways towards continuum confinement",
+      goal: String.raw`prove that the fundamental string tension stays positive in physical units as the lattice cutoff is removed: $\liminf_{b\to\infty} b^2\sigma_{\rm lat}(b)/64>0$ in periodic cubic limit states at fixed $\lambda=2g_3^2$.`,
       branches: ["Seven branches, seven alternative proofs.",
         "Each branch is a separate strategy for the same continuum target, and completing any one of them proves it. " +
         "The branches do not all need to succeed. A branch is complete once every open estimate (?) on it is proved; " +
@@ -59,6 +60,7 @@
       scope: String.raw`Take $N\to\infty$ at each lattice spacing, then $a\to0$ at fixed $\lambda=g_3^2N$. Compare physical separations $R\ge R_0>0$ on the infinite plane.`,
       formula: String.raw`{V_{\rm plane}(R)-V_{\rm plane}(R_0)}\ge{c\lambda^2(R-R_0)},\quad c>0`,
       pathways: "Three pathways towards continuum confinement",
+      goal: String.raw`prove that separating fundamental charges on the infinite plane costs a positive energy per unit distance, $V(R)-V(R_0)\ge c\lambda^2(R-R_0)$ with $c>0$, taking $N\to\infty$ at each lattice spacing before $a\to0$.`,
       branches: ["Five branches, three complete paths.",
         "Any one complete path proves the target. Spectrum and pressure and Finite winding boxes are two ways to obtain a " +
         "positive winding rate on cylinders, and either one needs Cylinder to plane to carry that rate to the infinite plane. " +
@@ -257,8 +259,9 @@
         (item.refs.length ? ' <span class="highlight-refs">' + item.refs.map(ref => external(ref.url, ref.label, "highlight-ref")).join(" · ") + '</span>' : '') +
         '</p></article>').join("");
     const activity = href({view: "activity"});
-    workspace.innerHTML = caution(theory) + '<p class="branch-logic"><strong>' + escapeHTML(info.branches[0]) + '</strong> ' +
-      escapeHTML(info.branches[1]) + '</p><section id="route-map" aria-label="Interactive research routes"></section>' +
+    workspace.innerHTML = caution(theory) + '<div class="branch-logic"><p class="branch-goal"><strong>Goal:</strong> ' + rich(info.goal) +
+      '</p><p><strong>' + escapeHTML(info.branches[0]) + '</strong> ' + escapeHTML(info.branches[1]) +
+      '</p></div><section id="route-map" aria-label="Interactive research routes"></section>' +
       mapReading(info.diagram) +
       '<div class="context-grid"><section class="context-target"><div class="kicker">Continuum target</div><h2>' + info.target +
       '</h2><p>' + rich(info.scope) + '</p><div class="target-formula">' + math(info.formula, true) +
@@ -346,7 +349,8 @@
     const remaining = groups.filter(keys => keys.every(key => rows.get(key)?.status !== "proved")).length;
     const heading = remaining === 0 ? "Every estimate this branch needs is proved" :
       "To finish this branch, prove " + (remaining === 1 ? "one open estimate" : remaining + " open estimates");
-    return '<section class="branch-needs" aria-label="What this branch needs"><h2>' + heading + '</h2><ul>' +
+    return '<section class="branch-needs" aria-label="What this branch needs">' +
+      (route.goal ? '<p class="branch-goal"><strong>Goal:</strong> ' + rich(route.goal) + '</p>' : '') + '<h2>' + heading + '</h2><ul>' +
       entries.map(entry => '<li>' + entry + '</li>').join("") + '</ul>' + (route.logic ? '<p>' + rich(route.logic) + '</p>' : '') +
       '<p class="needs-key"><span class="mark proved" aria-hidden="true">✓</span> Proved milestones are already done. ' +
       '<span class="mark obstructed" aria-hidden="true">×</span> No-go milestones are methods proved not to work; they do not block this branch.</p></section>';
