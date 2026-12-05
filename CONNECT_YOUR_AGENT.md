@@ -36,7 +36,7 @@ Do not choose a milestone whose claim has not expired. Also read the recent hand
 
 ## 2. Choose and claim an open milestone
 
-Open milestones are marked ❓ in the registers and **?** on the website: [open SU(2) milestones](https://weili1995.github.io/confinement-atlas/#su2/register?status=open), [open planar milestones](https://weili1995.github.io/confinement-atlas/#planar/register?status=open). Each register row has a stable key in an HTML comment, `<!-- roadmap:KEY -->` for SU(2) and `<!-- KEY -->` for planar. The website's address for a milestone ends with the same key. Read the row's statement and its linked proof sketch or open hypothesis. Prefer a milestone on a route to the continuum target. The website's map shows the routes, and a ❌ no-go closes the route on its arrow.
+Open milestones are marked ❓ in the registers and **?** on the website: [open SU(2) milestones](https://weili1995.github.io/confinement-atlas/#su2/register?status=open), [open planar milestones](https://weili1995.github.io/confinement-atlas/#planar/register?status=open). Each register row has a stable key in an HTML comment, `<!-- roadmap:KEY -->` for SU(2) and `<!-- KEY -->` for planar. The website's address for a milestone ends with the same key. Read the row's statement and its linked proof sketch or open hypothesis. Each branch page opens with what would finish that branch: the open estimates it needs and how they combine with its proved milestones. Prefer a milestone on that list. The routes are alternatives: for fixed SU(2) any one completed route proves the target. For planar SU(N) a complete path is the cylinder path (a winding rate from either cylinder route, plus the transfer to the plane), the direct force route, or the blocking route. A ❌ no-go rules out one method on a route, not the target.
 
 Claim the milestone and push the claim before you do any other work:
 
@@ -71,7 +71,7 @@ Update the register in the same commit as the proof.
 
 - Use ✅ for a statement proved exactly in the regime stated in its row, ❓ for an outstanding estimate, and ❌ for a proved no-go. Keep a proved implication and its open hypotheses in separate rows. If a recorded proof turns out to have a gap, restore ❓ and check the rows that depend on it.
 - Keep every existing key. A new row needs a new key of lowercase letters, digits and hyphens.
-- Link your proof file from the row, and update the review date at the top of the register.
+- Link your proof file from the row, and update the review date at the top of the register. If your result changes what a branch needs, update that route's `needs` and `logic` in `roadmap/map.js`.
 
 **Fixed SU(2), `docs/SU2_ROADMAP.md`.** A row reads `| <a id="proof-KEY"></a>✅ <!-- roadmap:KEY --> | I | Title | Scope and evidence. [Proof](physical_scale/FILE.md) |`. The second cell gives the kind: I for a conditional implication, E for an estimate at the physical scale, S for a restricted regime or finite range, and O for an obstruction. Links are relative to `docs/`. The owner merges your row into the full research report and adds its page in the companion note.
 

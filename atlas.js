@@ -24,6 +24,11 @@
       question: "Does the fundamental string tension stay positive as the lattice cutoff is removed?",
       scope: String.raw`Take the periodic cubic volume to infinity at each cutoff. Then remove the cutoff with $\lambda=2g_3^2$ fixed.`,
       formula: String.raw`\liminf_{b\to\infty}\frac{b^2\sigma_{\rm lat}(b)}{64}>0`,
+      pathways: "Seven pathways towards continuum confinement",
+      branches: ["Seven branches, seven alternative proofs.",
+        "Each branch is a separate strategy for the same continuum target, and completing any one of them proves it. " +
+        "The branches do not all need to succeed. A branch is complete once every open estimate (?) on it is proved; " +
+        "its proved milestones (✓) are already done. Some milestones are shared by several branches."],
       highlights: [
         { key: "onecube", title: "One finite-volume comparison gives an area law",
           result: String.raw`Conditional. At fixed $b$, if $8\log Z(H^3)-\log Z((2H)^3)\le0.013$ for one even side $H\ge4$ of the periodic cube, every cubic limit state has $\sigma_{\rm lat}\ge3/H^2$. Such an $H\le Kb$ at all fine cutoffs would give $\liminf b^2\sigma_{\rm lat}/64\ge3/(64K^2)$. The inequality is open at weak coupling.`,
@@ -53,6 +58,12 @@
       question: "Does separating fundamental charges cost a positive energy per unit distance on the infinite plane?",
       scope: String.raw`Take $N\to\infty$ at each lattice spacing, then $a\to0$ at fixed $\lambda=g_3^2N$. Compare physical separations $R\ge R_0>0$ on the infinite plane.`,
       formula: String.raw`{V_{\rm plane}(R)-V_{\rm plane}(R_0)}\ge{c\lambda^2(R-R_0)},\quad c>0`,
+      pathways: "Three pathways towards continuum confinement",
+      branches: ["Five branches, three complete paths.",
+        "Any one complete path proves the target. Spectrum and pressure and Finite winding boxes are two ways to obtain a " +
+        "positive winding rate on cylinders, and either one needs Cylinder to plane to carry that rate to the infinite plane. " +
+        "Force on the plane and Blocking on the plane are complete paths on their own. Every path must also identify the " +
+        "continuum observable."],
       highlights: [
         { key: "slab", title: String.raw`Area law uniform in $N$ through $\beta=2/25$`,
           result: String.raw`For three-dimensional SU($N$) with action $N\beta\sum_p\operatorname{ReTr}U_p$ and $0<\beta\le2/25$, Wilson rectangles obey $\langle W_{R\times T}\rangle\le e^{-\mu(\beta)RT}$ in every limit along even periodic cubes, with $\mu>0$ independent of $N$. The area law therefore survives $N\to\infty$. The coupling is fixed; this is not yet a continuum statement.`,
@@ -87,10 +98,11 @@
       'a route still needs. <span class="mark obstructed" aria-hidden="true">×</span> <b>No-go:</b> a proved theorem that the named ' +
       'method cannot reach its aim. It rules out that method, not the target.</p>';
   }
-  const caution = '<p class="roadmap-caution" role="note"><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">' +
+  // The count matches each map: seven alternative SU(2) branches, three complete planar paths.
+  const caution = theory => '<p class="roadmap-caution" role="note"><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">' +
     '<path d="M10 2.6 18.4 17H1.6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' +
     '<path d="M10 7.6v4.6m0 2.2v.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
-    '<span><strong>Caution!</strong> This is only one path to confinement, suggested by Claude.</span></p>';
+    '<span><strong>' + escapeHTML(theoryInfo[theory].pathways) + '</strong>, suggested by Claude.</span></p>';
   const workspace = document.getElementById("workspace");
   const byId = id => document.getElementById(id);
   const escapeHTML = value => String(value).replace(/[&<>"']/g, ch => ({
@@ -245,7 +257,8 @@
         (item.refs.length ? ' <span class="highlight-refs">' + item.refs.map(ref => external(ref.url, ref.label, "highlight-ref")).join(" · ") + '</span>' : '') +
         '</p></article>').join("");
     const activity = href({view: "activity"});
-    workspace.innerHTML = caution + '<section id="route-map" aria-label="Interactive research routes"></section>' +
+    workspace.innerHTML = caution(theory) + '<p class="branch-logic"><strong>' + escapeHTML(info.branches[0]) + '</strong> ' +
+      escapeHTML(info.branches[1]) + '</p><section id="route-map" aria-label="Interactive research routes"></section>' +
       mapReading(info.diagram) +
       '<div class="context-grid"><section class="context-target"><div class="kicker">Continuum target</div><h2>' + info.target +
       '</h2><p>' + rich(info.scope) + '</p><div class="target-formula">' + math(info.formula, true) +
@@ -312,6 +325,32 @@
       sources.map(link => external(link.url, link.label, "source-link")).join("") +
       external(row.source, "Register entry", "source-link") + '</div></div>';
   }
+  // A branch is finished by the open estimates its route guide lists under "needs";
+  // a nested list there offers alternatives, either of which suffices.
+  function branchNeeds(theory, route) {
+    if (!Array.isArray(route.needs) || !route.needs.length) return "";
+    const rows = rowMaps[theory];
+    const item = key => {
+      const row = rows.get(key);
+      if (!row) return "";
+      const node = route.nodes.find(n => n.key === key);
+      // A milestone drawn only on another branch keeps the name it has there.
+      const elsewhere = node ? null : routes[theory].find(other => other.nodes.some(n => n.key === key));
+      const title = (node || elsewhere?.nodes.find(n => n.key === key))?.title || row.title;
+      const link = node ? href({route: route.id, key}) : elsewhere ? href({route: elsewhere.id, key}) : registerLink(key);
+      return '<a class="needs-item" href="' + link + '"><span class="mark ' + row.status + '" aria-hidden="true">' +
+        symbols[row.status] + '</span><span>' + rich(title) + '</span></a>';
+    };
+    const groups = route.needs.map(need => Array.isArray(need) ? need : [need]);
+    const entries = groups.map(keys => keys.map(item).filter(Boolean).join('<span class="needs-or">or</span>')).filter(Boolean);
+    const remaining = groups.filter(keys => keys.every(key => rows.get(key)?.status !== "proved")).length;
+    const heading = remaining === 0 ? "Every estimate this branch needs is proved" :
+      "To finish this branch, prove " + (remaining === 1 ? "one open estimate" : remaining + " open estimates");
+    return '<section class="branch-needs" aria-label="What this branch needs"><h2>' + heading + '</h2><ul>' +
+      entries.map(entry => '<li>' + entry + '</li>').join("") + '</ul>' + (route.logic ? '<p>' + rich(route.logic) + '</p>' : '') +
+      '<p class="needs-key"><span class="mark proved" aria-hidden="true">✓</span> Proved milestones are already done. ' +
+      '<span class="mark obstructed" aria-hidden="true">×</span> No-go milestones are methods proved not to work; they do not block this branch.</p></section>';
+  }
   function routeView() {
     const { theory, route, key } = state;
     disposeMap = window.drawRouteSection(workspace, {
@@ -319,7 +358,7 @@
       nodeHref: selected => href({route: route.id, key: selected}),
       registerHref: selected => registerLink(selected), renderNote: note, rich, plain
     });
-    workspace.querySelector(".route-section-head")?.insertAdjacentHTML("afterend", caution);
+    workspace.querySelector(".route-section-head")?.insertAdjacentHTML("afterend", caution(theory) + branchNeeds(theory, route));
     workspace.querySelector(".section-chart")?.insertAdjacentHTML("beforeend", mapReading(theoryInfo[theory].diagram));
   }
   function filteredRows() {
