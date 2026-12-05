@@ -136,62 +136,80 @@
       cardLinks.set(node.key, card);
       return card;
     }
-    // A branch with a recorded structure is drawn as its dependency chain: the goal on top,
-    // each step below the step it gives, and beside each step what feeds it.
-    const structure = route.structure && Array.isArray(route.structure.chain) ? route.structure : null;
-    const steps = [];
+    // A branch with a recorded structure is drawn as its requirement tree: the goal on top and,
+    // under each item, what proves it ("follows from", "needs all of", "needs any one of").
+    // Beside an item, a box lists the implications that would prove it, each with its condition.
+    const structure = route.structure && route.structure.top ? route.structure : null;
+    const trail = new Map();
+    const kindLabels = { ways: "Proved if any one of these applies", forms: "Or prove the same quantity as one of these",
+      pieces: "Open parts it needs", partial: "Proved so far, not enough alone", ruledout: "Ruled out as ways to prove it" };
+    const known = new Map(nodes.map(node => [node.key, node]));
+    const nodeFor = key => known.get(key) || (register.has(key) ? locate(key) : null);
     if (structure) {
-      stage.classList.add("section-ladder");
-      const known = new Map(nodes.map(node => [node.key, node]));
-      const nodeFor = key => known.get(key) || (register.has(key) ? locate(key) : null);
-      const kindLabels = { forms: "Same quantity, measured another way", ways: "Ways in: any one suffices",
-        partial: "Proved partial results", pieces: "Open parts of this step", ruledout: "Ruled out" };
-      const goalRow = element("div", "ladder-goal");
-      if (target) goalRow.append(makePoint(target, true));
+      stage.classList.add("section-tree");
+      const relationText = { follows: "follows from", all: "needs all of", any: "needs any one of", allof: "all of", anyof: "any one of" };
+      const relation = (req, nested) => typeof req === "string" ? "follows" : req.all ? (nested ? "allof" : "all") : (nested ? "anyof" : "any");
+      const goalRow = element("div", "tree-goal");
+      const goalCard = target ? makePoint(target, true) : null;
+      if (goalCard) goalRow.append(goalCard);
       stage.append(goalRow);
-      for (const step of structure.chain) {
-        const join = typeof step === "string" ? "" : step.any ? "any" : "all";
-        const keys = typeof step === "string" ? [step] : (step.any || step.all || []);
-        const row = element("div", "ladder-row");
-        const main = element("div", "ladder-step");
-        if (join) main.dataset.join = join;
-        const cards = new Map();
-        for (const stepKey of keys) {
-          const node = nodeFor(stepKey);
-          if (!node) continue;
-          if (cards.size && join) main.append(element("span", "ladder-join", join === "any" ? "or" : "and"));
-          const card = makePoint(node, false);
-          cards.set(stepKey, card);
-          main.append(card);
-        }
-        if (!cards.size) continue;
-        row.append(main);
-        const feeds = element("div", "ladder-feeders");
-        const feeders = [];
-        for (const stepKey of cards.keys()) {
-          const groups = structure.feeders?.[stepKey] || {};
-          for (const kind of Object.keys(kindLabels)) {
-            const members = (groups[kind] || []).map(nodeFor).filter(Boolean);
-            if (!members.length) continue;
-            const group = element("div", "ladder-group");
-            group.dataset.kind = kind;
-            const into = cards.size > 1 ? " · " + (nodeFor(stepKey)?.title || stepKey) : "";
-            group.append(element("p", "ladder-group-label", kindLabels[kind] + into));
-            const chips = element("div", "ladder-chips");
-            for (const member of members) {
-              const card = makePoint(member, false, kind);
-              chips.append(card);
-              feeders.push({ card, into: stepKey, kind });
-            }
-            group.append(chips);
-            feeds.append(group);
+      const feedersOf = (key, chain) => {
+        const groups = structure.feeders?.[key];
+        if (!groups) return null;
+        const box = element("div", "tree-feeders");
+        for (const kind of Object.keys(kindLabels)) {
+          const members = (groups[kind] || []).map(k => [k, nodeFor(k)]).filter(([, node]) => node);
+          if (!members.length) continue;
+          const group = element("div", "tree-feed-group");
+          group.dataset.kind = kind;
+          group.append(element("p", "tree-feed-label", kindLabels[kind]));
+          const list = element("div", kind === "ways" ? "tree-ways" : "tree-chips");
+          for (const [memberKey, member] of members) {
+            const card = makePoint(member, false, kind);
+            trail.set(card, chain);
+            const condition = kind === "ways" && structure.if?.[memberKey];
+            if (condition) {
+              const way = element("div", "tree-way");
+              const text = element("p", "tree-condition");
+              text.innerHTML = '<span class="tree-if">if</span> ' + rich(condition);
+              way.append(card, text);
+              list.append(way);
+            } else list.append(card);
           }
+          group.append(list);
+          box.append(group);
         }
-        if (feeders.length) row.append(feeds);
-        else row.classList.add("is-bare");
-        stage.append(row);
-        steps.push({ cards, feeds: feeders.length ? feeds : null, feeders });
-      }
+        return box.childElementCount ? box : null;
+      };
+      const branchOf = (req, chain, nested) => {
+        const box = element("div", "tree-children");
+        const kind = relation(req, nested);
+        box.dataset.relation = kind;
+        box.append(element("p", "tree-relation", relationText[kind]));
+        for (const member of typeof req === "string" ? [req] : (req.all || req.any)) box.append(itemOf(member, chain));
+        return box;
+      };
+      const itemOf = (req, chain) => {
+        const wrap = element("div", "tree-item");
+        if (typeof req !== "string") {
+          wrap.classList.add("tree-group");
+          wrap.append(branchOf(req, chain, true));
+          return wrap;
+        }
+        const node = nodeFor(req);
+        if (!node) return wrap;
+        const row = element("div", "tree-row");
+        const card = makePoint(node, false);
+        trail.set(card, chain);
+        row.append(card);
+        const feeds = feedersOf(req, [...chain, card]);
+        if (feeds) row.append(feeds);
+        wrap.append(row);
+        const below = structure.below?.[req];
+        if (below) wrap.append(branchOf(below, [...chain, card], false));
+        return wrap;
+      };
+      stage.append(branchOf(structure.top, goalCard ? [goalCard] : [], false));
     } else {
       for (const node of nodes) stage.append(makePoint(node, node === target));
     }
@@ -222,6 +240,8 @@
     stepper.append(turns);
     const content = element("div", "section-note");
     content.innerHTML = renderNote(selectedRow, selected);
+    const proof = structure && provedIf(selected.key);
+    if (proof) (content.querySelector(".lead") || content.querySelector("h2"))?.after(proof);
     const statement = content.querySelector("details");
     const sourceLinks = content.querySelector(".source-links");
     if (sourceLinks) sourceLinks.append(anchor("source-link section-register", "Read in atlas register", registerHref(selected.key)));
@@ -234,89 +254,113 @@
     shell.append(header, layout);
     container.replaceChildren(shell);
 
+    // For an open milestone: every way it can be proved, what it is needed with, and what it gives.
+    function provedIf(key) {
+      const row = register.get(key);
+      if (!row || row.status !== "open" || key === "goal") return null;
+      const parent = new Map();
+      const groups = new Map();
+      const walk = (req, owner, enclosing) => {
+        if (typeof req === "string") {
+          parent.set(req, owner);
+          groups.set(req, enclosing);
+          if (structure.below?.[req]) walk(structure.below[req], req, []);
+          return;
+        }
+        const members = req.all || req.any;
+        for (const member of members) walk(member, owner, [...enclosing, { all: Boolean(req.all), others: members.filter(m => m !== member) }]);
+      };
+      walk(structure.top, "goal", []);
+      const name = k => k === "goal" ? (target?.title || "the continuum target") : (nodeFor(k)?.title || k);
+      // A list whose items are themselves "either A or B" takes a comma before its last item.
+      const listing = (items, word) => items.length < 2 ? items.join("") :
+        items.slice(0, -1).join(", ") + (items.length > 2 || items.some(item => / or | and /.test(item)) ? ", " : " ") +
+        word + " " + items[items.length - 1];
+      const describe = req => typeof req === "string" ? "“" + name(req) + "”" :
+        (req.all ? "all of " : "either ") + listing((req.all || req.any).map(describe), req.all ? "and" : "or");
+      const block = element("section", "proved-if");
+      block.append(element("h3", null, "This is proved if"));
+      const list = element("ul");
+      const add = (html, cls) => { const li = element("li", cls); li.innerHTML = html; list.append(li); };
+      const text = value => value.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+      const below = structure.below?.[key];
+      if (below) add('<strong>' + text(describe(below)) + '</strong> ' + (typeof below !== "string" && below.all ? "are all proved." : "is proved."));
+      const feeds = structure.feeders?.[key] || {};
+      for (const way of feeds.ways || []) {
+        const condition = structure.if?.[way];
+        add(condition ? rich(condition) + ' <span class="proved-via">(then ✓ “' + text(name(way)) + '” applies)</span>' :
+          '✓ “' + text(name(way)) + '” applies.');
+      }
+      if (feeds.forms?.length) add('the same quantity is proved in one of its other forms: ' +
+        feeds.forms.map(f => "“" + text(name(f)) + "”").join(", ") + '.');
+      if (!list.childElementCount) add("No sufficient condition is recorded yet: it has to be proved directly.", "proved-direct");
+      block.append(list);
+      const notes = [];
+      if (feeds.pieces?.length) notes.push("It also needs " + listing(feeds.pieces.map(k => "“" + name(k) + "”"), "and") + ".");
+      const enclosing = groups.get(key) || [];
+      const alternatives = enclosing.length && !enclosing[enclosing.length - 1].all ? enclosing[enclosing.length - 1].others : [];
+      const partners = enclosing.filter(context => context.all).flatMap(context => context.others);
+      if (alternatives.length) notes.push("Proving " + listing(alternatives.map(describe), "or") + " instead would serve equally.");
+      if (partners.length) notes.push("It is needed together with " + listing(partners.map(describe), "and") + ".");
+      const owner = parent.get(key);
+      const result = owner === "goal" ? "the continuum target" : "“" + name(owner) + "”";
+      if (owner) notes.push((partners.length ? "Together with those, it gives " : "Once proved, it gives ") + result + ".");
+      for (const note of notes) block.append(element("p", "proved-note", note));
+      return block;
+    }
     const at = (el, [x,y]) => {
       el.style.left = x + "%";
       el.style.top = y + "%";
     };
     let lastWidth = -1;
     let lastHeight = -1;
-    const edgesByKey = new Map();
-    // Lines follow the dependency chain. Each milestone also gets a hidden path from the goal
-    // through the chain to its card, along which the flow animation carries its reports.
-    function redrawLadder() {
+    // Hidden paths for the flow animation run from the goal down the tree lines to each card.
+    function redrawTree() {
       const width = stage.clientWidth;
       const height = stage.scrollHeight;
       if (!width || (width === lastWidth && height === lastHeight)) return;
       lastWidth = width;
       lastHeight = height;
-      const compact = width < 560;
-      stage.dataset.compact = String(compact);
+      stage.dataset.compact = String(width < 560);
       const box = stage.getBoundingClientRect();
       const rectOf = el => {
         const r = el.getBoundingClientRect();
         return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
       };
-      const centerOf = el => { const r = rectOf(el); return [r.x + r.w / 2, r.y + r.h / 2]; };
-      wires.setAttribute("viewBox", `0 0 ${width} ${stage.scrollHeight}`);
-      wires.style.height = stage.scrollHeight + "px";
+      wires.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      wires.style.height = height + "px";
       const orb = stage.querySelector(".section-goal-orb");
-      const goal = orb ? centerOf(orb) : [width / 2, 24];
+      const o = orb ? rectOf(orb) : { x: 10, y: 10, w: 40, h: 40 };
       const line = points => "M " + points.map(([x, y]) => x.toFixed(1) + " " + y.toFixed(1)).join(" L ");
-      const gutter = 13;
-      const edges = [];
+      const tick = card => { const r = rectOf(card); return [r.x, r.y + Math.min(r.h / 2, 22)]; };
       const paths = [];
-      edgesByKey.clear();
-      const edge = (d, key, status, cls) => {
-        const path = svg("path", { d, class: "ladder-edge" + (cls ? " " + cls : ""), "vector-effect": "non-scaling-stroke" });
-        path.dataset.status = status;
-        path.dataset.selected = String(key === selected.key);
-        edges.push(path);
-        if (!edgesByKey.has(key)) edgesByKey.set(key, []);
-        edgesByKey.get(key).push(path);
-      };
-      const routed = points => compact ? points.flatMap((point, i) => i ? [[gutter, points[i - 1][1]], [gutter, point[1]], point] : [point]) : points;
-      const report = (points, key, status) => {
-        const path = svg("path", { d: line(routed(points)), class: "section-spoke", pathLength: 1, "vector-effect": "non-scaling-stroke" });
-        path.dataset.status = status;
-        path.dataset.motionKey = key;
-        path.dataset.selected = String(key === selected.key);
-        paths.push(path);
-        positionsByKey.set(key, path);
-      };
-      // Between consecutive steps: straight lines on wide screens, a left gutter on phones.
-      const join = (from, to) => compact
-        ? line([[from[0], from[1]], [gutter, from[1]], [gutter, to[1]], [to[0], to[1]]])
-        : line([from, to]);
-      let trail = [goal];
-      steps.forEach((step, i) => {
-        const above = i ? [...steps[i - 1].cards.values()].map(card => compact ? leftOf(card) : centerOf(card)) : [compact ? [gutter, goal[1]] : goal];
-        for (const [stepKey, card] of step.cards) {
-          const point = compact ? leftOf(card) : centerOf(card);
-          for (const from of above) edge(join(from, point), stepKey, card.dataset.status, "ladder-chain");
-          report([...trail, centerOf(card)], stepKey, card.dataset.status);
-        }
-        const anchors = [...step.cards.values()].map(centerOf);
-        const middle = [anchors.reduce((s, p) => s + p[0], 0) / anchors.length, anchors.reduce((s, p) => s + p[1], 0) / anchors.length];
-        if (step.feeds) {
-          const panel = rectOf(step.feeds);
-          const owner = [...step.cards.values()].map(rectOf);
-          const from = compact ? [owner[0].x + 18, owner[0].y + owner[0].h] : [owner[owner.length - 1].x + owner[owner.length - 1].w, middle[1]];
-          const to = compact ? [from[0], panel.y] : [panel.x, Math.min(Math.max(middle[1], panel.y + 12), panel.y + panel.h - 12)];
-          edge(line([from, to]), "", "proved", "ladder-feed");
-          for (const { card, into, kind } of step.feeders) {
-            const status = card.dataset.status;
-            const via = centerOf(step.cards.get(into));
-            if (kind === "ruledout") report([via, centerOf(card)], card.dataset.key, status);
-            else report([...trail, via, centerOf(card)], card.dataset.key, status);
+      for (const [card, chain] of trail) {
+        const steps = [...chain.slice(1), card];
+        let points = [[o.x + o.w / 2, o.y + o.h / 2]];
+        for (const step of steps) {
+          const previous = points[points.length - 1];
+          if (step.classList.contains("ladder-feeder")) {
+            const r = rectOf(step);
+            points.push([r.x, r.y + r.h / 2]);
+            continue;
           }
+          const guide = step.closest(".tree-children");
+          const g = guide ? rectOf(guide).x + 1 : previous[0];
+          const [x, y] = tick(step);
+          points.push([g, previous[1]], [g, y], [x, y]);
         }
-        trail = [...trail, middle];
-      });
-      wires.replaceChildren(...edges, ...paths);
-      function leftOf(card) { const r = rectOf(card); return [r.x, r.y + r.h / 2]; }
+        if (card.dataset.kind === "ruledout") points = points.slice(-2);
+        const path = svg("path", { d: line(points), class: "section-spoke", pathLength: 1, "vector-effect": "non-scaling-stroke" });
+        path.dataset.status = card.dataset.status;
+        path.dataset.motionKey = card.dataset.key;
+        path.dataset.selected = String(card.dataset.key === selected.key);
+        paths.push(path);
+        positionsByKey.set(card.dataset.key, path);
+      }
+      wires.replaceChildren(...paths);
     }
     function redraw() {
-      if (structure) return redrawLadder();
+      if (structure) return redrawTree();
       const width = stage.clientWidth;
       if (!width || width === lastWidth) return;
       lastWidth = width;
@@ -349,7 +393,6 @@
       const highlight = () => {
         const on = card.matches(":hover,:focus-visible");
         positionsByKey.get(key)?.classList.toggle("is-previewed", on);
-        for (const path of edgesByKey.get(key) || []) path.classList.toggle("is-previewed", on);
       };
       for (const event of ["pointerenter", "pointerleave", "focus", "blur"]) card.addEventListener(event, highlight);
     }

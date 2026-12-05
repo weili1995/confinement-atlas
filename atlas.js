@@ -96,8 +96,9 @@
   // The marks and lines are easy to misread as "this sub-theorem failed".
   function mapReading(diagram, branch = false) {
     const lines = branch
-      ? 'Read from the bottom up: each step, once proved, gives the step above it, and the top step gives the goal. ' +
-        '“or” marks alternatives and “and” marks steps needed together. The box beside a step lists what feeds it. '
+      ? 'Read from the top: each item follows from what is indented beneath it. “Needs all of” means every item below is ' +
+        'required; “any one of” means one suffices. The box beside an open item lists the proved implications that would ' +
+        'prove it, each with its condition. Select an open item to see everything that would prove it. '
       : 'Lines show which route a milestone belongs to, not which milestone implies which; open a branch to see its chain. ';
     return '<p class="map-reading"><strong>How to read the map.</strong> ' + lines + 'The ' +
       external(diagram, "annotated proof diagram") + ' gives every implication. ' +
