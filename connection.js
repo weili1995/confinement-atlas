@@ -84,7 +84,8 @@ window.createAtlasConnection = function createAtlasConnection(edition, onSnapsho
         appliedHead = payload.head;
       }
       const feed = previous || (current.feed?.head === payload.head && current.feed !== initialFeed) ? current.feed :
-        { head: payload.head, events: payload.events, history: payload.history, committedAt: payload.committedAt };
+        { head: payload.head, events: payload.events, history: payload.history, committedAt: payload.committedAt,
+          agents: payload.agents };
       hasEndpoint = true;
       update({ feed, working: payload.working || null, checkedAt: connection.lastSuccessAt || current.checkedAt,
         state: connection.state === "live" ? "current" : "stale",

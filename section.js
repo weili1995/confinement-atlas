@@ -57,7 +57,7 @@
   }
 
   window.drawRouteSection = (container, {
-    theory, route, rows, key, backHref, nodeHref, registerHref, renderNote, rich
+    theory, route, rows, key, backHref, nodeHref, registerHref, renderNote, rich, plain = String
   }) => {
     const register = new Map(rows.map(row => [row.key, row]));
     const nodes = route.nodes.filter(node => register.has(node.key));
@@ -113,7 +113,7 @@
       card.dataset.key = node.key;
       card.setAttribute("aria-current", active ? "step" : "false");
       card.setAttribute("aria-label", (central ? "Continuum target, " : "") + node.title + ". " + labels[row.status] + ".");
-      card.title = node.caption;
+      card.title = plain(node.caption);
       if (central) {
         const symbol = element("span", "section-goal-orb", theory === "planar" ? "SU(N)" : "SU(2)");
         symbol.setAttribute("aria-hidden", "true");

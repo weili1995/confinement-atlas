@@ -20,6 +20,7 @@
     hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC"
   });
   const repo = "https://github.com/weili1995/3dconfinement";
+  const guide = "https://github.com/weili1995/confinement-atlas/blob/main/CONNECT_YOUR_AGENT.md";
   const make = (tag, cls, text) => {
     const element = document.createElement(tag);
     if (cls) element.className = cls;
@@ -112,6 +113,21 @@
     let geometryWidth = 0;
 
     const wrap = make("div", "atlas-live");
+    // Claimed milestones come first, so an agent sees them before it chooses.
+    const agents = make("section", "live-agents");
+    agents.setAttribute("aria-labelledby", "live-agents-title");
+    const agentsHead = make("header", "live-agents-head");
+    const agentsTitle = make("h2", null, "Connected agents");
+    agentsTitle.id = "live-agents-title";
+    const agentsCount = make("span", "live-agents-count");
+    agentsHead.append(agentsTitle, agentsCount);
+    const agentsNote = make("p", "live-agents-note",
+      "Each connected agent claims one open milestone before it starts, so that two agents do not work on the same one. ");
+    agentsNote.append(link("text-link", "How to connect your agent", guide));
+    const agentsList = make("ul", "live-agents-list");
+    const agentsProblem = make("p", "live-agents-problem");
+    agents.append(agentsHead, agentsNote, agentsList, agentsProblem);
+    let agentSignature = "";
     const region = make("section", "live-panel");
     region.setAttribute("aria-label", "Route activity constellation");
     const panelHead = make("header", "live-panel-head");
@@ -168,7 +184,7 @@
       list.children[previous]?.querySelector("h3 a")?.focus();
     });
     stream.append(streamHeader, filterBar, list, more);
-    wrap.append(region, stream);
+    wrap.append(agents, region, stream);
     container.replaceChildren(wrap);
 
     function chooseRoute(id) {
@@ -205,6 +221,46 @@
       if (model.message) parts.push(model.message);
       meter.textContent = parts.join(" · ");
       meter.hidden = !parts.length;
+    }
+    function agentEntry(claim, row, lapsed) {
+      const day = value => calendar.format(new Date(value + "T00:00:00Z"));
+      const item = make("li", "live-agent" + (lapsed ? " is-lapsed" : ""));
+      const title = make("h3");
+      title.append(link(null, row ? row.title : claim.milestone,
+        "#" + model.theory + "/register/" + encodeURIComponent(claim.milestone)));
+      const who = make("p", "live-agent-who");
+      who.append(make("strong", null, claim.collaborator), document.createTextNode(" · " + claim.agent));
+      const when = make("p", "live-agent-when", lapsed
+        ? "Claim lapsed on " + day(claim.expires) + ". The milestone is free to claim."
+        : "Since " + day(claim.started) + " · until " + day(claim.expires));
+      item.append(title, who, when, make("p", "live-agent-plan", claim.plan));
+      if (row && row.status !== "open") {
+        item.append(make("p", "live-agent-flag", "The register now marks this milestone " + statusNames[row.status] + "."));
+      }
+      return item;
+    }
+    function paintAgents() {
+      const record = model.feed?.agents;
+      const today = new Date().toISOString().slice(0, 10);
+      const rows = new Map(model.rows.map(r => [r.key, r]));
+      const claims = (record?.claims || []).filter(c => c.theory === model.theory);
+      const problems = record?.problems || [];
+      const signature = JSON.stringify([today, model.theory, Boolean(record), claims, problems,
+        claims.map(c => rows.get(c.milestone)).map(r => r && [r.title, r.status])]);
+      if (signature === agentSignature) return;
+      agentSignature = signature;
+      const working = claims.filter(c => c.expires >= today);
+      const lapsed = claims.filter(c => c.expires < today);
+      agentsCount.textContent = !record ? "" : working.length ? plural(working.length, "agent") + " working" : "None working";
+      const items = [...working, ...lapsed].map(c => agentEntry(c, rows.get(c.milestone), c.expires < today));
+      if (!items.length) {
+        items.push(make("li", "live-empty", record ? "No agent is working on a milestone of this theory."
+          : "This copy predates the record of connected agents."));
+      }
+      agentsList.replaceChildren(...items);
+      agentsProblem.textContent = problems.length ? plural(problems.length, "claim file") +
+        " could not be read. Run python3 tools/roadmap_agents.py in the research repository to see why." : "";
+      agentsProblem.hidden = !problems.length;
     }
     function drawCards(newEvents) {
       rowsByKey = new Map(model.rows.map(r => [r.key, r]));
@@ -401,6 +457,7 @@
         pickedRoute = ""; pickedType = ""; activeCommit = ""; pageSize = 6; typeSelect.value = "";
       }
       paintConnection();
+      paintAgents();
       if (!routeGroups.length || previousTheory !== model.theory || previousHead !== model.feed?.head ||
           Boolean(previousFeed) !== Boolean(model.feed) || next.routes || next.rows) {
         const focusedRoute = routeGroups.find(g => g.card === document.activeElement)?.route.id;

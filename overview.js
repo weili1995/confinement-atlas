@@ -224,7 +224,9 @@
     return svg;
   }
 
-  window.drawOverview = (container, { theory, routes, rows, onRoute, onGoal }) => {
+  window.drawOverview = (container, { theory, routes, rows, onRoute, onGoal, plain = String }) => {
+    // SVG labels and tooltips show any formula in a route caption as plain text.
+    routes = routes.map(route => ({ ...route, caption: plain(route.caption) }));
     mounted.get(container)?.();
     const id = `roadmap-overview-${++nextId}`;
     const byKey = new Map(rows.map(row => [row.key, row]));

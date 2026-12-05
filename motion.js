@@ -261,7 +261,7 @@ window.AtlasMotion = (() => {
         kind.title = signal.detail;
         destination.textContent = target.route.title + " · " + target.node.title;
         destination.href = "#" + [model.theory, "map", target.route.id, target.node.key].map(encodeURIComponent).join("/");
-        destination.title = target.node.caption || target.node.title;
+        destination.title = (model.plain || String)(target.node.caption || target.node.title);
         ref.textContent = signal.kind === "handoff" && signal.sha ? signal.sha.slice(0, 7) :
           signal.kind === "work" ? signal.detail.split("/").pop() : "";
         if (signal.sha && ref.textContent) {
