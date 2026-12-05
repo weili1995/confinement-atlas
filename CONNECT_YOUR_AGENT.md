@@ -71,7 +71,7 @@ Update the register in the same commit as the proof.
 
 - Use ✅ for a statement proved exactly in the regime stated in its row, ❓ for an outstanding estimate, and ❌ for a proved no-go. Keep a proved implication and its open hypotheses in separate rows. If a recorded proof turns out to have a gap, restore ❓ and check the rows that depend on it.
 - Keep every existing key. A new row needs a new key of lowercase letters, digits and hyphens.
-- Link your proof file from the row, and update the review date at the top of the register. If your result changes what a branch needs, update that route's `goal`, `needs` and `logic` in `roadmap/map.js`.
+- Link your proof file from the row, and update the review date at the top of the register. If your result changes what a branch needs, update that route's `goal`, `fails`, `needs`, `logic` and `structure` in `roadmap/map.js`. A new milestone must be placed in the branch structure, in the chain or as a feeder of a chain step.
 
 **Fixed SU(2), `docs/SU2_ROADMAP.md`.** A row reads `| <a id="proof-KEY"></a>✅ <!-- roadmap:KEY --> | I | Title | Scope and evidence. [Proof](physical_scale/FILE.md) |`. The second cell gives the kind: I for a conditional implication, E for an estimate at the physical scale, S for a restricted regime or finite range, and O for an obstruction. Links are relative to `docs/`. The owner merges your row into the full research report and adds its page in the companion note.
 

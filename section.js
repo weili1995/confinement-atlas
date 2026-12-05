@@ -57,7 +57,7 @@
   }
 
   window.drawRouteSection = (container, {
-    theory, route, rows, key, backHref, nodeHref, registerHref, renderNote, rich, plain = String
+    theory, route, rows, key, backHref, nodeHref, registerHref, renderNote, rich, plain = String, locate = () => null
   }) => {
     const register = new Map(rows.map(row => [row.key, row]));
     const nodes = route.nodes.filter(node => register.has(node.key));
@@ -105,10 +105,13 @@
         }
       });
     };
-    function makePoint(node, central) {
+    function makePoint(node, central, kind) {
       const row = register.get(node.key);
       const active = selected.key === node.key;
-      const card = anchor("node-link section-node" + (central ? " section-goal" : ""), "", nodeHref(node.key));
+      const card = anchor("node-link section-node" + (central ? " section-goal" : "") + (kind ? " ladder-feeder" : ""), "",
+        node.href || nodeHref(node.key));
+      if (kind) card.dataset.kind = kind;
+      if (node.href) card.dataset.external = "true";
       card.dataset.status = row.status;
       card.dataset.key = node.key;
       card.setAttribute("aria-current", active ? "step" : "false");
@@ -133,9 +136,67 @@
       cardLinks.set(node.key, card);
       return card;
     }
-    for (const node of nodes) stage.append(makePoint(node, node === target));
+    // A branch with a recorded structure is drawn as its dependency chain: the goal on top,
+    // each step below the step it gives, and beside each step what feeds it.
+    const structure = route.structure && Array.isArray(route.structure.chain) ? route.structure : null;
+    const steps = [];
+    if (structure) {
+      stage.classList.add("section-ladder");
+      const known = new Map(nodes.map(node => [node.key, node]));
+      const nodeFor = key => known.get(key) || (register.has(key) ? locate(key) : null);
+      const kindLabels = { forms: "Same quantity, measured another way", ways: "Ways in: any one suffices",
+        partial: "Proved partial results", pieces: "Open parts of this step", ruledout: "Ruled out" };
+      const goalRow = element("div", "ladder-goal");
+      if (target) goalRow.append(makePoint(target, true));
+      stage.append(goalRow);
+      for (const step of structure.chain) {
+        const join = typeof step === "string" ? "" : step.any ? "any" : "all";
+        const keys = typeof step === "string" ? [step] : (step.any || step.all || []);
+        const row = element("div", "ladder-row");
+        const main = element("div", "ladder-step");
+        if (join) main.dataset.join = join;
+        const cards = new Map();
+        for (const stepKey of keys) {
+          const node = nodeFor(stepKey);
+          if (!node) continue;
+          if (cards.size && join) main.append(element("span", "ladder-join", join === "any" ? "or" : "and"));
+          const card = makePoint(node, false);
+          cards.set(stepKey, card);
+          main.append(card);
+        }
+        if (!cards.size) continue;
+        row.append(main);
+        const feeds = element("div", "ladder-feeders");
+        const feeders = [];
+        for (const stepKey of cards.keys()) {
+          const groups = structure.feeders?.[stepKey] || {};
+          for (const kind of Object.keys(kindLabels)) {
+            const members = (groups[kind] || []).map(nodeFor).filter(Boolean);
+            if (!members.length) continue;
+            const group = element("div", "ladder-group");
+            group.dataset.kind = kind;
+            const into = cards.size > 1 ? " · " + (nodeFor(stepKey)?.title || stepKey) : "";
+            group.append(element("p", "ladder-group-label", kindLabels[kind] + into));
+            const chips = element("div", "ladder-chips");
+            for (const member of members) {
+              const card = makePoint(member, false, kind);
+              chips.append(card);
+              feeders.push({ card, into: stepKey, kind });
+            }
+            group.append(chips);
+            feeds.append(group);
+          }
+        }
+        if (feeders.length) row.append(feeds);
+        else row.classList.add("is-bare");
+        stage.append(row);
+        steps.push({ cards, feeds: feeders.length ? feeds : null, feeders });
+      }
+    } else {
+      for (const node of nodes) stage.append(makePoint(node, node === target));
+    }
     let center = target && cardLinks.get(target.key);
-    if (!center) {
+    if (!structure && !center) {
       center = element("span", "section-route-center", route.title);
       stage.append(center);
     }
@@ -178,7 +239,84 @@
       el.style.top = y + "%";
     };
     let lastWidth = -1;
+    let lastHeight = -1;
+    const edgesByKey = new Map();
+    // Lines follow the dependency chain. Each milestone also gets a hidden path from the goal
+    // through the chain to its card, along which the flow animation carries its reports.
+    function redrawLadder() {
+      const width = stage.clientWidth;
+      const height = stage.scrollHeight;
+      if (!width || (width === lastWidth && height === lastHeight)) return;
+      lastWidth = width;
+      lastHeight = height;
+      const compact = width < 560;
+      stage.dataset.compact = String(compact);
+      const box = stage.getBoundingClientRect();
+      const rectOf = el => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
+      };
+      const centerOf = el => { const r = rectOf(el); return [r.x + r.w / 2, r.y + r.h / 2]; };
+      wires.setAttribute("viewBox", `0 0 ${width} ${stage.scrollHeight}`);
+      wires.style.height = stage.scrollHeight + "px";
+      const orb = stage.querySelector(".section-goal-orb");
+      const goal = orb ? centerOf(orb) : [width / 2, 24];
+      const line = points => "M " + points.map(([x, y]) => x.toFixed(1) + " " + y.toFixed(1)).join(" L ");
+      const gutter = 13;
+      const edges = [];
+      const paths = [];
+      edgesByKey.clear();
+      const edge = (d, key, status, cls) => {
+        const path = svg("path", { d, class: "ladder-edge" + (cls ? " " + cls : ""), "vector-effect": "non-scaling-stroke" });
+        path.dataset.status = status;
+        path.dataset.selected = String(key === selected.key);
+        edges.push(path);
+        if (!edgesByKey.has(key)) edgesByKey.set(key, []);
+        edgesByKey.get(key).push(path);
+      };
+      const routed = points => compact ? points.flatMap((point, i) => i ? [[gutter, points[i - 1][1]], [gutter, point[1]], point] : [point]) : points;
+      const report = (points, key, status) => {
+        const path = svg("path", { d: line(routed(points)), class: "section-spoke", pathLength: 1, "vector-effect": "non-scaling-stroke" });
+        path.dataset.status = status;
+        path.dataset.motionKey = key;
+        path.dataset.selected = String(key === selected.key);
+        paths.push(path);
+        positionsByKey.set(key, path);
+      };
+      // Between consecutive steps: straight lines on wide screens, a left gutter on phones.
+      const join = (from, to) => compact
+        ? line([[from[0], from[1]], [gutter, from[1]], [gutter, to[1]], [to[0], to[1]]])
+        : line([from, to]);
+      let trail = [goal];
+      steps.forEach((step, i) => {
+        const above = i ? [...steps[i - 1].cards.values()].map(card => compact ? leftOf(card) : centerOf(card)) : [compact ? [gutter, goal[1]] : goal];
+        for (const [stepKey, card] of step.cards) {
+          const point = compact ? leftOf(card) : centerOf(card);
+          for (const from of above) edge(join(from, point), stepKey, card.dataset.status, "ladder-chain");
+          report([...trail, centerOf(card)], stepKey, card.dataset.status);
+        }
+        const anchors = [...step.cards.values()].map(centerOf);
+        const middle = [anchors.reduce((s, p) => s + p[0], 0) / anchors.length, anchors.reduce((s, p) => s + p[1], 0) / anchors.length];
+        if (step.feeds) {
+          const panel = rectOf(step.feeds);
+          const owner = [...step.cards.values()].map(rectOf);
+          const from = compact ? [owner[0].x + 18, owner[0].y + owner[0].h] : [owner[owner.length - 1].x + owner[owner.length - 1].w, middle[1]];
+          const to = compact ? [from[0], panel.y] : [panel.x, Math.min(Math.max(middle[1], panel.y + 12), panel.y + panel.h - 12)];
+          edge(line([from, to]), "", "proved", "ladder-feed");
+          for (const { card, into, kind } of step.feeders) {
+            const status = card.dataset.status;
+            const via = centerOf(step.cards.get(into));
+            if (kind === "ruledout") report([via, centerOf(card)], card.dataset.key, status);
+            else report([...trail, via, centerOf(card)], card.dataset.key, status);
+          }
+        }
+        trail = [...trail, middle];
+      });
+      wires.replaceChildren(...edges, ...paths);
+      function leftOf(card) { const r = rectOf(card); return [r.x, r.y + r.h / 2]; }
+    }
     function redraw() {
+      if (structure) return redrawLadder();
       const width = stage.clientWidth;
       if (!width || width === lastWidth) return;
       lastWidth = width;
@@ -208,7 +346,11 @@
       wires.replaceChildren(...strokes);
     }
     for (const [key, card] of cardLinks) {
-      const highlight = () => positionsByKey.get(key)?.classList.toggle("is-previewed", card.matches(":hover,:focus-visible"));
+      const highlight = () => {
+        const on = card.matches(":hover,:focus-visible");
+        positionsByKey.get(key)?.classList.toggle("is-previewed", on);
+        for (const path of edgesByKey.get(key) || []) path.classList.toggle("is-previewed", on);
+      };
       for (const event of ["pointerenter", "pointerleave", "focus", "blur"]) card.addEventListener(event, highlight);
     }
     redraw();

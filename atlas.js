@@ -25,11 +25,12 @@
       scope: String.raw`Take the periodic cubic volume to infinity at each cutoff. Then remove the cutoff with $\lambda=2g_3^2$ fixed.`,
       formula: String.raw`\liminf_{b\to\infty}\frac{b^2\sigma_{\rm lat}(b)}{64}>0`,
       pathways: "Seven pathways towards continuum confinement",
-      goal: String.raw`prove that the fundamental string tension stays positive in physical units as the lattice cutoff is removed: $\liminf_{b\to\infty} b^2\sigma_{\rm lat}(b)/64>0$ in periodic cubic limit states at fixed $\lambda=2g_3^2$.`,
+      goal: String.raw`show that pulling two charges apart costs energy that grows in proportion to their distance, as if they were joined by a string, and that this stays true as the lattice grid is made infinitely fine. In symbols: $\liminf_{b\to\infty} b^2\sigma_{\rm lat}(b)/64>0$ at fixed $\lambda=2g_3^2$.`,
+      succeeds: "any one of the seven branches is finished. The branches are separate strategies, so they do not all need to succeed.",
+      fails: "every branch fails. A failed branch, or a no-go inside one, closes only that strategy, and even all seven failing would not refute confinement.",
       branches: ["Seven branches, seven alternative proofs.",
-        "Each branch is a separate strategy for the same continuum target, and completing any one of them proves it. " +
-        "The branches do not all need to succeed. A branch is complete once every open estimate (?) on it is proved; " +
-        "its proved milestones (✓) are already done. Some milestones are shared by several branches."],
+        "A branch is finished once every open estimate (?) on it is proved; its proved milestones (✓) are already done. " +
+        "Some milestones are shared by several branches. Open a branch to see what it needs."],
       highlights: [
         { key: "onecube", title: "One finite-volume comparison gives an area law",
           result: String.raw`Conditional. At fixed $b$, if $8\log Z(H^3)-\log Z((2H)^3)\le0.013$ for one even side $H\ge4$ of the periodic cube, every cubic limit state has $\sigma_{\rm lat}\ge3/H^2$. Such an $H\le Kb$ at all fine cutoffs would give $\liminf b^2\sigma_{\rm lat}/64\ge3/(64K^2)$. The inequality is open at weak coupling.`,
@@ -60,12 +61,13 @@
       scope: String.raw`Take $N\to\infty$ at each lattice spacing, then $a\to0$ at fixed $\lambda=g_3^2N$. Compare physical separations $R\ge R_0>0$ on the infinite plane.`,
       formula: String.raw`{V_{\rm plane}(R)-V_{\rm plane}(R_0)}\ge{c\lambda^2(R-R_0)},\quad c>0`,
       pathways: "Three pathways towards continuum confinement",
-      goal: String.raw`prove that separating fundamental charges on the infinite plane costs a positive energy per unit distance, $V(R)-V(R_0)\ge c\lambda^2(R-R_0)$ with $c>0$, taking $N\to\infty$ at each lattice spacing before $a\to0$.`,
+      goal: String.raw`show that, for SU(N) with infinitely many colours, separating two charges on a flat plane costs energy that grows at least in proportion to their distance, as the lattice grid is made infinitely fine. In symbols: $V(R)-V(R_0)\ge c\lambda^2(R-R_0)$ with $c>0$, taking $N\to\infty$ before $a\to0$.`,
+      succeeds: "any one of three complete paths is finished: the cylinder path (Spectrum and pressure or Finite winding boxes, then Cylinder to plane), Force on the plane, or Blocking on the plane.",
+      fails: "all three paths fail. A failed branch, or a no-go inside one, closes only that strategy, and even all three failing would not refute confinement.",
       branches: ["Five branches, three complete paths.",
-        "Any one complete path proves the target. Spectrum and pressure and Finite winding boxes are two ways to obtain a " +
-        "positive winding rate on cylinders, and either one needs Cylinder to plane to carry that rate to the infinite plane. " +
-        "Force on the plane and Blocking on the plane are complete paths on their own. Every path must also identify the " +
-        "continuum observable."],
+        "Spectrum and pressure and Finite winding boxes are two ways to obtain a positive winding rate on cylinders; either " +
+        "one needs Cylinder to plane to carry that rate to the infinite plane. Every path must also identify the continuum " +
+        "observable. Open a branch to see what it needs."],
       highlights: [
         { key: "slab", title: String.raw`Area law uniform in $N$ through $\beta=2/25$`,
           result: String.raw`For three-dimensional SU($N$) with action $N\beta\sum_p\operatorname{ReTr}U_p$ and $0<\beta\le2/25$, Wilson rectangles obey $\langle W_{R\times T}\rangle\le e^{-\mu(\beta)RT}$ in every limit along even periodic cubes, with $\mu>0$ independent of $N$. The area law therefore survives $N\to\infty$. The coupling is fixed; this is not yet a continuum statement.`,
@@ -92,9 +94,13 @@
   const agentGuidePage = "https://github.com/weili1995/confinement-atlas/blob/main/CONNECT_YOUR_AGENT.md";
   const agentPrompt = "Read " + agentGuide + " and follow it.";
   // The marks and lines are easy to misread as "this sub-theorem failed".
-  function mapReading(diagram) {
-    return '<p class="map-reading"><strong>How to read the map.</strong> Lines show which route a milestone belongs to, ' +
-      'not which milestone implies which; the ' + external(diagram, "annotated proof diagram") + ' shows the implications. ' +
+  function mapReading(diagram, branch = false) {
+    const lines = branch
+      ? 'Read from the bottom up: each step, once proved, gives the step above it, and the top step gives the goal. ' +
+        '“or” marks alternatives and “and” marks steps needed together. The box beside a step lists what feeds it. '
+      : 'Lines show which route a milestone belongs to, not which milestone implies which; open a branch to see its chain. ';
+    return '<p class="map-reading"><strong>How to read the map.</strong> ' + lines + 'The ' +
+      external(diagram, "annotated proof diagram") + ' gives every implication. ' +
       '<span class="mark proved" aria-hidden="true">✓</span> <b>Proved:</b> a theorem in the scope its entry states, often an ' +
       'implication that still needs its open premise. <span class="mark open" aria-hidden="true">?</span> <b>Open:</b> an estimate ' +
       'a route still needs. <span class="mark obstructed" aria-hidden="true">×</span> <b>No-go:</b> a proved theorem that the named ' +
@@ -260,7 +266,8 @@
         '</p></article>').join("");
     const activity = href({view: "activity"});
     workspace.innerHTML = caution(theory) + '<div class="branch-logic"><p class="branch-goal"><strong>Goal:</strong> ' + rich(info.goal) +
-      '</p><p><strong>' + escapeHTML(info.branches[0]) + '</strong> ' + escapeHTML(info.branches[1]) +
+      '</p>' + outcomes('<p>' + escapeHTML(info.succeeds) + '</p>', escapeHTML(info.fails), "Succeeds if") +
+      '<p><strong>' + escapeHTML(info.branches[0]) + '</strong> ' + escapeHTML(info.branches[1]) +
       '</p></div><section id="route-map" aria-label="Interactive research routes"></section>' +
       mapReading(info.diagram) +
       '<div class="context-grid"><section class="context-target"><div class="kicker">Continuum target</div><h2>' + info.target +
@@ -307,6 +314,19 @@
       onGoal: () => { scrollIntent = "workspace"; location.hash = registerLink("goal"); }
     });
   }
+  // A newer version of the site's code is published: offer to load it.
+  function showCodeUpdate(available) {
+    let bar = byId("code-update");
+    if (!available) { bar?.remove(); return; }
+    if (bar) return;
+    bar = document.createElement("div");
+    bar.id = "code-update";
+    bar.className = "code-update";
+    bar.setAttribute("role", "status");
+    bar.innerHTML = '<span>This atlas has been updated.</span><button type="button">Reload</button>';
+    bar.querySelector("button").addEventListener("click", () => location.reload());
+    document.body.prepend(bar);
+  }
   function showAgentCount(feed) {
     const count = byId("agent-count");
     if (!count) return;
@@ -328,6 +348,11 @@
       sources.map(link => external(link.url, link.label, "source-link")).join("") +
       external(row.source, "Register entry", "source-link") + '</div></div>';
   }
+  // Side-by-side success and failure conditions, for a reader who wants the structure.
+  function outcomes(success, failure, label) {
+    return '<div class="outcomes"><div class="outcome succeed"><h3>' + escapeHTML(label) + '</h3>' + success +
+      '</div><div class="outcome fail"><h3>Fails if</h3><p>' + failure + '</p></div></div>';
+  }
   // A branch is finished by the open estimates its route guide lists under "needs";
   // a nested list there offers alternatives, either of which suffices.
   function branchNeeds(theory, route) {
@@ -347,23 +372,34 @@
     const groups = route.needs.map(need => Array.isArray(need) ? need : [need]);
     const entries = groups.map(keys => keys.map(item).filter(Boolean).join('<span class="needs-or">or</span>')).filter(Boolean);
     const remaining = groups.filter(keys => keys.every(key => rows.get(key)?.status !== "proved")).length;
-    const heading = remaining === 0 ? "Every estimate this branch needs is proved" :
-      "To finish this branch, prove " + (remaining === 1 ? "one open estimate" : remaining + " open estimates");
-    return '<section class="branch-needs" aria-label="What this branch needs">' +
-      (route.goal ? '<p class="branch-goal"><strong>Goal:</strong> ' + rich(route.goal) + '</p>' : '') + '<h2>' + heading + '</h2><ul>' +
-      entries.map(entry => '<li>' + entry + '</li>').join("") + '</ul>' + (route.logic ? '<p>' + rich(route.logic) + '</p>' : '') +
+    const label = remaining === 0 ? "Succeeded: every estimate it needs is proved" :
+      remaining === 1 ? "Succeeds if you prove this open estimate" :
+      remaining === 2 ? "Succeeds if you prove both open estimates" : "Succeeds if you prove all " + remaining + " open estimates";
+    const fails = route.fails ? rich(route.fails) : "an estimate it needs is false.";
+    return '<section class="branch-needs" aria-label="What decides this branch">' +
+      (route.goal ? '<p class="branch-goal"><strong>Goal:</strong> ' + rich(route.goal) + '</p>' : '') +
+      outcomes('<ul>' + entries.map(entry => '<li>' + entry + '</li>').join("") + '</ul>', fails, label) +
+      (route.logic ? '<p class="branch-how"><strong>How it fits:</strong> ' + rich(route.logic) + '</p>' : '') +
       '<p class="needs-key"><span class="mark proved" aria-hidden="true">✓</span> Proved milestones are already done. ' +
-      '<span class="mark obstructed" aria-hidden="true">×</span> No-go milestones are methods proved not to work; they do not block this branch.</p></section>';
+      '<span class="mark obstructed" aria-hidden="true">×</span> No-go milestones are methods proved not to work; they do not block this branch. ' +
+      'A branch that fails closes only that strategy; it does not refute confinement.</p></section>';
   }
   function routeView() {
     const { theory, route, key } = state;
     disposeMap = window.drawRouteSection(workspace, {
       theory, route, rows: data[theory].rows, key, backHref: href(),
       nodeHref: selected => href({route: route.id, key: selected}),
-      registerHref: selected => registerLink(selected), renderNote: note, rich, plain
+      registerHref: selected => registerLink(selected), renderNote: note, rich, plain,
+      locate: key => {
+        const other = routes[theory].find(guide => guide.id !== route.id && guide.nodes.some(node => node.key === key));
+        const node = other?.nodes.find(n => n.key === key);
+        const row = rowMaps[theory].get(key);
+        return row ? { key, title: node?.title || row.title, caption: node?.caption || row.title,
+          href: other ? href({route: other.id, key}) : registerLink(key) } : null;
+      }
     });
     workspace.querySelector(".route-section-head")?.insertAdjacentHTML("afterend", caution(theory) + branchNeeds(theory, route));
-    workspace.querySelector(".section-chart")?.insertAdjacentHTML("beforeend", mapReading(theoryInfo[theory].diagram));
+    workspace.querySelector(".section-chart")?.insertAdjacentHTML("beforeend", mapReading(theoryInfo[theory].diagram, true));
   }
   function filteredRows() {
     const needle = state.q.trim().toLowerCase();
@@ -522,6 +558,7 @@
     liveView?.update(latest);
     showWorkingTree(latest.working);
     showAgentCount(latest.feed);
+    showCodeUpdate(latest.codeUpdate);
   });
   if (sharedEdition) {
     for (const link of document.querySelectorAll(".repo-button, footer a")) {

@@ -39,6 +39,8 @@ window.createAtlasConnection = function createAtlasConnection(edition, onSnapsho
     const sha = manifest?.head;
     const expected = "feed/" + sha + ".json";
     if (!/^[0-9a-f]{40}$/.test(sha) || manifest.snapshot !== expected) throw Error("Invalid published head");
+    const running = document.documentElement.dataset.atlasCode;
+    const codeUpdate = Boolean(running && typeof manifest.code === "string" && manifest.code !== running);
     let payload = {head: sha, unchanged: true};
     if (appliedHead !== sha) {
       payload = await publishedJSON("./" + expected + check, signal);
@@ -51,7 +53,7 @@ window.createAtlasConnection = function createAtlasConnection(edition, onSnapsho
         throw Error("Published snapshot does not match its revision");
       }
     }
-    return {...payload, connection: {state: "live", lastSuccessAt: new Date().toISOString()}};
+    return {...payload, codeUpdate, connection: {state: "live", lastSuccessAt: new Date().toISOString()}};
   }
   async function readLocal(signal) {
     const endpoint = appliedHead ? "./api/live?since=" + appliedHead : "./api/live";
@@ -87,7 +89,8 @@ window.createAtlasConnection = function createAtlasConnection(edition, onSnapsho
         { head: payload.head, events: payload.events, history: payload.history, committedAt: payload.committedAt,
           agents: payload.agents };
       hasEndpoint = true;
-      update({ feed, working: payload.working || null, checkedAt: connection.lastSuccessAt || current.checkedAt,
+      update({ feed, working: payload.working || null, codeUpdate: Boolean(payload.codeUpdate),
+        checkedAt: connection.lastSuccessAt || current.checkedAt,
         state: connection.state === "live" ? "current" : "stale",
         message: connection.state === "live" ? "" : "Showing the last verified revision while GitHub reconnects." });
     } catch {

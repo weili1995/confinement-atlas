@@ -80,3 +80,40 @@
   .section-chart-bar { padding: 12px 13px 3px; }
   .section-turns { gap: 11px; }
 }
+/* Dependency chain: goal on top, each step below the step it gives, feeders beside each step. */
+.section-cosmos.section-ladder { height: auto; display: grid; gap: 26px; padding: 14px clamp(12px, 1.8vw, 22px) 26px; }
+.section-ladder .ladder-goal { position: relative; width: 40%; height: 112px; }
+.section-ladder .section-goal .section-node-label { max-width: none; white-space: nowrap; }
+.section-ladder .ladder-goal .section-node.section-goal { position: absolute; left: 50%; top: 38px; transform: translate(-50%, -50%); width: 60px; height: 60px; max-width: none; flex: none; }
+.section-ladder .ladder-row { display: grid; grid-template-columns: minmax(170px, 40%) minmax(0, 1fr); gap: 12px 26px; align-items: start; }
+.section-ladder .ladder-row.is-bare { grid-template-columns: minmax(170px, 40%); }
+.section-ladder .ladder-step { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.section-ladder .ladder-join { flex: none; color: var(--muted); font: italic 500 .85rem/1 var(--serif, Georgia, serif); }
+.section-ladder .section-node.node-link { position: relative; z-index: 1; transform: none; width: auto; max-width: 230px; flex: 1 1 0; }
+.section-ladder .ladder-feeders { position: relative; z-index: 1; display: grid; gap: 9px; padding: 10px 12px 11px;
+  border: 1px solid var(--section-rule); border-radius: 6px; background: #fffef9; }
+.section-ladder .ladder-group-label { margin: 0 0 5px; font: 650 .66rem/1.3 var(--mono, monospace); letter-spacing: .06em; text-transform: uppercase; color: #6a675b; }
+.section-ladder .ladder-group[data-kind=ways] .ladder-group-label, .section-ladder .ladder-group[data-kind=forms] .ladder-group-label { color: #3f6f58; }
+.section-ladder .ladder-group[data-kind=pieces] .ladder-group-label { color: #8a6a22; }
+.section-ladder .ladder-group[data-kind=ruledout] .ladder-group-label { color: #8f4f42; }
+.section-ladder .ladder-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.section-ladder .ladder-chips .section-node.node-link { flex: 0 1 auto; max-width: 100%; }
+.section-ladder .ladder-chips .section-node-label { grid-auto-flow: column; align-items: center; gap: 7px; padding: 5px 8px; box-shadow: none; }
+.section-ladder .ladder-chips .section-node-title { font-size: .9rem; text-align: left; }
+.section-ladder .ladder-chips .section-node-status { font-size: 0; gap: 0; }
+.section-ladder .ladder-chips .section-node-mark { font-size: .66rem; }
+.section-ladder .section-node[data-external=true] .section-node-label { border-style: dashed; }
+.section-ladder .section-spoke { stroke-opacity: 0; }
+.ladder-edge { fill: none; stroke: #848776; stroke-width: 1.6; opacity: .8; }
+.ladder-edge[data-status=proved] { stroke: #608975; }
+.ladder-edge[data-status=open] { stroke: #af8b4d; }
+.ladder-edge[data-status=obstructed] { stroke: #ac786b; stroke-dasharray: 4 3; }
+.ladder-edge.ladder-feed { stroke: #9a9786; stroke-dasharray: 2 3; }
+.ladder-edge[data-selected=true], .ladder-edge.is-previewed { stroke-width: 2.8; opacity: 1; }
+.section-ladder[data-compact=true] { padding-left: 30px; }
+.section-ladder[data-compact=true] .ladder-goal { width: 100%; }
+.section-ladder[data-compact=true] .ladder-row, .section-ladder[data-compact=true] .ladder-row.is-bare { grid-template-columns: minmax(0, 1fr); }
+.section-ladder[data-compact=true] .ladder-step { justify-content: flex-start; }
+.section-ladder[data-compact=true] .ladder-feeders { margin-left: 14px; }
+.section-chart .map-reading { margin-top: 0; }
+
